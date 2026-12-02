@@ -11,11 +11,14 @@ import {
   Gamepad2,
   GraduationCap,
   LogOut,
+  Pencil,
   Plus,
   RefreshCw,
+  Save,
   Shield,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 import {
   Bar,
@@ -123,6 +126,15 @@ export default function AdminDashboardPage() {
     infographicCaption: "",
     estimatedMinutes: "10",
   });
+  const [editingContent, setEditingContent] = useState<{
+    id: number;
+    gradeLevelId: string;
+    title: string;
+    contentText: string;
+    videoUrl: string;
+    infographicCaption: string;
+    estimatedMinutes: string;
+  } | null>(null);
   const [newQuestion, setNewQuestion] = useState({
     testType: "pre" as "pre" | "post",
     gradeLevelId: "",
@@ -347,6 +359,45 @@ export default function AdminDashboardPage() {
       estimatedMinutes: "10",
     });
     showNotice("Yeni eğitim içeriği yayınlandı ve öğrenci ekranlarına yansıtıldı.");
+    loadAll();
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function startEditContent(c: any) {
+    setEditingContent({
+      id: c.id,
+      gradeLevelId: c.grade_level_id ? String(c.grade_level_id) : "",
+      title: c.title || "",
+      contentText: c.content_text || "",
+      videoUrl: c.video_url || "",
+      infographicCaption: c.infographic_caption || "",
+      estimatedMinutes: String(c.estimated_minutes || 10),
+    });
+    setError("");
+  }
+
+  async function handleUpdateContent(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingContent) return;
+    const res = await fetch("/api/admin/contents", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: editingContent.id,
+        gradeLevelId: editingContent.gradeLevelId
+          ? Number(editingContent.gradeLevelId)
+          : null,
+        title: editingContent.title,
+        contentText: editingContent.contentText,
+        videoUrl: editingContent.videoUrl,
+        infographicCaption: editingContent.infographicCaption,
+        estimatedMinutes: Number(editingContent.estimatedMinutes || 10),
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) return setError(d.error || "Eğitim içeriği güncellenemedi.");
+    setEditingContent(null);
+    showNotice("Eğitim içeriği güncellendi ve öğrenci ekranlarına yansıtıldı.");
     loadAll();
   }
 
@@ -1005,34 +1056,195 @@ export default function AdminDashboardPage() {
                 </form>
 
                 <div className="space-y-2.5">
-                  {contents.map((c) => (
-                    <div
-                      key={c.id}
-                      className="flex items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/80 p-4"
-                    >
-                      <div>
-                        <div className="text-sm font-bold text-white">{c.title}</div>
-                        <div className="mt-0.5 text-xs text-slate-400">
-                          Konu: {c.topic_title} • Seviye:{" "}
-                          <span className="text-cyan-300">
-                            {c.grade_level_name || "Tüm Seviyeler"}
-                          </span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!confirm("Bu içeriği silmek istiyor musunuz?")) return;
-                          await fetch(`/api/admin/contents?id=${c.id}`, { method: "DELETE" });
-                          showNotice("Eğitim içeriği silindi.");
-                          loadAll();
-                        }}
-                        className="rounded-lg p-1.5 text-rose-400 hover:bg-rose-500/15"
+                  {contents.map((c) => {
+                    const isEditing = editingContent?.id === c.id;
+                    return (
+                      <div
+                        key={c.id}
+                        className={`rounded-xl border p-4 ${
+                          isEditing
+                            ? "border-cyan-500/50 bg-slate-900"
+                            : "border-slate-800 bg-slate-900/80"
+                        }`}
                       >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex items-center justify-between gap-4">
+                          <div>
+                            <div className="text-sm font-bold text-white">{c.title}</div>
+                            <div className="mt-0.5 text-xs text-slate-400">
+                              Konu: {c.topic_title} • Seviye:{" "}
+                              <span className="text-cyan-300">
+                                {c.grade_level_name || "Tüm Seviyeler"}
+                              </span>
+                              {c.video_url && (
+                                <span className="ml-2 text-emerald-400">• Video var</span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                isEditing ? setEditingContent(null) : startEditContent(c)
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20"
+                              title="İçeriği Düzenle"
+                            >
+                              {isEditing ? <X size={14} /> : <Pencil size={14} />}
+                              <span>{isEditing ? "Kapat" : "Düzenle"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!confirm("Bu içeriği silmek istiyor musunuz?")) return;
+                                await fetch(`/api/admin/contents?id=${c.id}`, { method: "DELETE" });
+                                if (isEditing) setEditingContent(null);
+                                showNotice("Eğitim içeriği silindi.");
+                                loadAll();
+                              }}
+                              className="rounded-lg p-1.5 text-rose-400 hover:bg-rose-500/15"
+                              title="Sil"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isEditing && editingContent && (
+                          <form
+                            onSubmit={handleUpdateContent}
+                            className="mt-4 space-y-3 border-t border-slate-800 pt-4"
+                          >
+                            <div className="grid gap-3 sm:grid-cols-3">
+                              <div>
+                                <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                  İçerik Başlığı
+                                </label>
+                                <input
+                                  required
+                                  value={editingContent.title}
+                                  onChange={(e) =>
+                                    setEditingContent({
+                                      ...editingContent,
+                                      title: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                                />
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                  Sınıf Seviyesi
+                                </label>
+                                <select
+                                  value={editingContent.gradeLevelId}
+                                  onChange={(e) =>
+                                    setEditingContent({
+                                      ...editingContent,
+                                      gradeLevelId: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                                >
+                                  <option value="">Tüm Sınıf Seviyeleri</option>
+                                  {grades.map((g) => (
+                                    <option key={g.id} value={g.id}>
+                                      {g.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                  Tahmini Süre (dk)
+                                </label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={120}
+                                  value={editingContent.estimatedMinutes}
+                                  onChange={(e) =>
+                                    setEditingContent({
+                                      ...editingContent,
+                                      estimatedMinutes: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <div>
+                                <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                  YouTube Video Linki (normal veya embed link yapıştırabilirsiniz)
+                                </label>
+                                <input
+                                  placeholder="https://www.youtube.com/watch?v=... veya https://youtu.be/..."
+                                  value={editingContent.videoUrl}
+                                  onChange={(e) =>
+                                    setEditingContent({
+                                      ...editingContent,
+                                      videoUrl: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                                />
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                  İnfografik Özet Başlığı
+                                </label>
+                                <input
+                                  value={editingContent.infographicCaption}
+                                  onChange={(e) =>
+                                    setEditingContent({
+                                      ...editingContent,
+                                      infographicCaption: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="mb-1 block text-[11px] font-semibold text-slate-400">
+                                Açıklayıcı Eğitim Metni
+                              </label>
+                              <textarea
+                                required
+                                rows={4}
+                                value={editingContent.contentText}
+                                onChange={(e) =>
+                                  setEditingContent({
+                                    ...editingContent,
+                                    contentText: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                              />
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="submit"
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400"
+                              >
+                                <Save size={14} /> Değişiklikleri Kaydet
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingContent(null)}
+                                className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700"
+                              >
+                                İptal
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

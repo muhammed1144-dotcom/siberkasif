@@ -3,10 +3,46 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { dbQuery } from "@/lib/db";
 
+function normalizeVideoUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, "");
+    if (host === "youtu.be") {
+      const id = parsed.pathname.replace(/^\/+/, "").split("/")[0];
+      return id ? `https://www.youtube.com/embed/${id}` : trimmed;
+    }
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      if (parsed.pathname === "/watch") {
+        const id = parsed.searchParams.get("v");
+        return id ? `https://www.youtube.com/embed/${id}` : trimmed;
+      }
+      if (parsed.pathname.startsWith("/shorts/")) {
+        const id = parsed.pathname.split("/")[2];
+        return id ? `https://www.youtube.com/embed/${id}` : trimmed;
+      }
+    }
+  } catch {
+    // Geçersiz URL ise olduğu gibi bırak
+  }
+  return trimmed;
+}
+
 const createContentSchema = z.object({
   topicId: z.coerce.number().int().positive().optional(),
   newTopicTitle: z.string().trim().optional(),
   newTopicSummary: z.string().trim().optional(),
+  gradeLevelId: z.coerce.number().int().positive().nullable().optional(),
+  title: z.string().trim().min(3, "İçerik başlığı en az 3 karakter olmalıdır."),
+  contentText: z.string().trim().min(10, "Açıklayıcı metin en az 10 karakter olmalıdır."),
+  videoUrl: z.string().trim().default(""),
+  infographicCaption: z.string().trim().default(""),
+  estimatedMinutes: z.coerce.number().int().min(1).max(120).default(10),
+});
+
+const updateContentSchema = z.object({
+  id: z.coerce.number().int().positive("Geçersiz içerik ID."),
   gradeLevelId: z.coerce.number().int().positive().nullable().optional(),
   title: z.string().trim().min(3, "İçerik başlığı en az 3 karakter olmalıdır."),
   contentText: z.string().trim().min(10, "Açıklayıcı metin en az 10 karakter olmalıdır."),
@@ -82,13 +118,59 @@ export async function POST(request: Request) {
       parsed.data.gradeLevelId ?? null,
       parsed.data.title,
       parsed.data.contentText,
-      parsed.data.videoUrl,
+      normalizeVideoUrl(parsed.data.videoUrl),
       parsed.data.infographicCaption,
       parsed.data.estimatedMinutes,
     ]
   );
 
   return NextResponse.json({ content: res.rows[0] }, { status: 201 });
+}
+
+export async function PATCH(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") {
+    return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 403 });
+  }
+
+  const body = await request.json();
+  const parsed = updateContentSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Geçersiz güncelleme verisi." },
+      { status: 400 }
+    );
+  }
+
+  const res = await dbQuery(
+    `UPDATE topic_contents
+     SET grade_level_id = $2,
+         title = $3,
+         content_text = $4,
+         video_url = $5,
+         infographic_caption = $6,
+         estimated_minutes = $7
+     WHERE id = $1
+     RETURNING *`,
+    [
+      parsed.data.id,
+      parsed.data.gradeLevelId ?? null,
+      parsed.data.title,
+      parsed.data.contentText,
+      normalizeVideoUrl(parsed.data.videoUrl),
+      parsed.data.infographicCaption,
+      parsed.data.estimatedMinutes,
+    ]
+  );
+
+  if (res.rows.length === 0) {
+    return NextResponse.json({ error: "Eğitim içeriği bulunamadı." }, { status: 404 });
+  }
+
+  return NextResponse.json({
+    message: "Eğitim içeriği güncellendi.",
+    content: res.rows[0],
+  });
 }
 
 export async function DELETE(request: Request) {
