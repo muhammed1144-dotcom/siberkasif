@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js
+.next/
+out/
+build/
+
+# Environment variables (API anahtarları ve DB bağlantı bilgileri asla depoya eklenmez)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Local PGlite development database
+.local-pgdata/
+
+# Logs & misc
+npm-debug.log*
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+.vercel
