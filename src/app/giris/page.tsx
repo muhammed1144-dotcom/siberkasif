@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, KeyRound, Lock, Mail, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, Lock, Mail, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 
 export default function LoginPage() {
@@ -39,17 +39,6 @@ export default function LoginPage() {
       setError("Sunucuya bağlanırken bir hata oluştu.");
       setLoading(false);
     }
-  }
-
-  function fillDemo(type: "student" | "admin") {
-    if (type === "admin") {
-      setIdentifier("admin@siberkasif.edu.tr");
-      setPassword("Admin123!");
-    } else {
-      setIdentifier("kasif@siberkasif.edu.tr");
-      setPassword("Ogrenci123!");
-    }
-    setError("");
   }
 
   return (
@@ -124,36 +113,6 @@ export default function LoginPage() {
               {!loading && <ArrowRight size={16} />}
             </button>
           </form>
-
-          {/* Hızlı Test / Demo Hesapları */}
-          <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-            <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-              <KeyRound size={14} className="text-cyan-400" />
-              Hızlı İnceleme (Demo Hesaplar)
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => fillDemo("student")}
-                className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-left text-xs transition hover:bg-cyan-500/20"
-              >
-                <div className="font-semibold text-cyan-300">Öğrenci Demo</div>
-                <div className="mt-0.5 truncate text-[11px] text-slate-400">
-                  kasif_demo (7. Sınıf)
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo("admin")}
-                className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-left text-xs transition hover:bg-emerald-500/20"
-              >
-                <div className="font-semibold text-emerald-300">Yönetici Demo</div>
-                <div className="mt-0.5 truncate text-[11px] text-slate-400">
-                  admin (Tam Yetki)
-                </div>
-              </button>
-            </div>
-          </div>
 
           <div className="mt-5 text-center text-sm text-slate-400">
             Henüz hesabın yok mu?{" "}
